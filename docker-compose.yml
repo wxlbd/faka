@@ -1,0 +1,34 @@
+services:
+  fateai-bridge:
+    build: .
+    container_name: fateai-dujiao-bridge
+    restart: unless-stopped
+    env_file:
+      - .env
+    ports:
+      # 仅绑定宿主机 127.0.0.1:8090，供宿主机 OpenResty/Nginx 反向代理 /redeem 与 /api/portal/
+      - "127.0.0.1:8090:8090"
+    volumes:
+      # 使用 Docker 命名卷自动继承容器内 uid 10001 权限，避免宿主机 bind mount 权限报错
+      - fateai_bridge_data:/data
+      # 如需自定义 config.yaml，取消下方注释并在 .env 设置 CONFIG_PATH=/app/config.yaml
+      # - ./config.yaml:/app/config.yaml:ro
+    # 如果 Dujiao-Next 也是 Docker 独立部署，推荐把本服务接入 Dujiao-Next 所在的同一个 Docker 网络，
+    # 这样 Dujiao-Next 后台「站点地址」可直接填 http://fateai-dujiao-bridge:8090（纯内网通信）。
+    # 取消下方 networks 注释并把 dujiao-next_default 改成 `docker ps` 查到的实际网络名：
+    # networks:
+    #   - dujiao_net
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8090/healthz"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+volumes:
+  fateai_bridge_data:
+
+# networks:
+#   dujiao_net:
+#     external: true
+#     name: dujiao-next_default

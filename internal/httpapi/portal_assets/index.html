@@ -1,0 +1,564 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Claude KYC 自助核销与进度查询</title>
+  <style>
+    :root {
+      --bg: #f6f8fb;
+      --card: #ffffff;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --muted: #64748b;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --success-bg: #dcfce7;
+      --success-fg: #166534;
+      --warn-bg: #fef3c7;
+      --warn-fg: #92400e;
+      --danger-bg: #fee2e2;
+      --danger-fg: #991b1b;
+      --info-bg: #dbeafe;
+      --info-fg: #1e40af;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .container {
+      max-width: 780px;
+      margin: 32px auto;
+      padding: 0 16px 48px;
+    }
+    .header {
+      text-align: center;
+      margin-bottom: 24px;
+    }
+    .header h1 {
+      margin: 0 0 8px;
+      font-size: 24px;
+      font-weight: 700;
+    }
+    .header p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 14px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px 22px;
+      margin-bottom: 18px;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+    }
+    .card-title {
+      font-size: 16px;
+      font-weight: 600;
+      margin: 0 0 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+    @media (max-width: 640px) {
+      .grid-2 { grid-template-columns: 1fr; }
+    }
+    label {
+      display: block;
+      font-size: 13px;
+      font-weight: 600;
+      margin-bottom: 6px;
+      color: #334155;
+    }
+    input, textarea, select {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      font-size: 14px;
+      font-family: inherit;
+      background: #fff;
+      color: var(--text);
+      transition: border-color 0.15s;
+    }
+    input:focus, textarea:focus, select:focus {
+      outline: none;
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+    }
+    textarea { min-height: 82px; resize: vertical; }
+    .field { margin-bottom: 12px; }
+    .hint {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 4px;
+    }
+    .actions {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-top: 12px;
+    }
+    button {
+      border: none;
+      border-radius: 8px;
+      padding: 10px 18px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s, opacity 0.15s;
+    }
+    button:disabled { opacity: 0.6; cursor: not-allowed; }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-primary:hover:not(:disabled) { background: var(--primary-hover); }
+    .btn-secondary { background: #e2e8f0; color: #1e293b; }
+    .btn-secondary:hover:not(:disabled) { background: #cbd5e1; }
+    .badge {
+      display: inline-block;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .badge-success { background: var(--success-bg); color: var(--success-fg); }
+    .badge-warn { background: var(--warn-bg); color: var(--warn-fg); }
+    .badge-danger { background: var(--danger-bg); color: var(--danger-fg); }
+    .badge-info { background: var(--info-bg); color: var(--info-fg); }
+    .badge-neutral { background: #f1f5f9; color: #475569; }
+    .alert {
+      padding: 12px 14px;
+      border-radius: 10px;
+      font-size: 13px;
+      margin-bottom: 14px;
+      display: none;
+    }
+    .alert.show { display: block; }
+    .alert-error { background: var(--danger-bg); color: var(--danger-fg); }
+    .alert-success { background: var(--success-bg); color: var(--success-fg); }
+    .meta-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 10px;
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      margin-bottom: 14px;
+      font-size: 13px;
+    }
+    .meta-item span { display: block; font-size: 11px; color: var(--muted); }
+    .meta-item strong { word-break: break-all; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+    .attempts-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+      margin-top: 10px;
+    }
+    .attempts-table th, .attempts-table td {
+      text-align: left;
+      padding: 8px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+      word-break: break-all;
+    }
+    .attempts-table th { color: var(--muted); font-weight: 600; background: #f8fafc; }
+    .hidden { display: none; }
+    .divider { border-top: 1px solid var(--border); margin: 16px 0; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h1 id="pageTitle">Claude KYC 自助核销与进度查询</h1>
+      <p>输入订单号与卡密（或通过订单交付链接直接访问），即可提交核销、实时查看状态或在失败可重试时更换新链接重提。</p>
+    </div>
+
+    <div id="globalAlert" class="alert"></div>
+
+    <div id="lookupCard" class="card">
+      <div class="card-title">查询订单 / 卡密</div>
+      <form id="lookupForm">
+        <div class="grid-2">
+          <div class="field">
+            <label for="orderNoInput">发卡站订单号</label>
+            <input id="orderNoInput" type="text" placeholder="例如 DJ202612230001" required />
+          </div>
+          <div class="field">
+            <label for="cardCodeInput">KYC 卡密</label>
+            <input id="cardCodeInput" type="text" placeholder="例如 PER-ABCD-EFGH-JKLM" required />
+          </div>
+        </div>
+        <div class="actions">
+          <button type="submit" class="btn-primary" id="lookupBtn">查询状态</button>
+        </div>
+      </form>
+    </div>
+
+    <div id="orderSection" class="hidden">
+      <div class="card">
+        <div class="card-title">
+          <span>订单信息</span>
+          <button type="button" class="btn-secondary" id="switchOrderBtn" style="padding:6px 12px;font-size:12px;">切换订单</button>
+        </div>
+        <div class="meta-grid" id="orderMeta"></div>
+      </div>
+      <div id="itemsContainer"></div>
+    </div>
+  </div>
+
+  <script>
+    const COUNTRY_LABELS = {
+      US: 'US - 美国（默认）', KR: 'KR - 韩国', JP: 'JP - 日本', SG: 'SG - 新加坡',
+      GB: 'GB - 英国', CA: 'CA - 加拿大', DE: 'DE - 德国', FR: 'FR - 法国',
+      AU: 'AU - 澳大利亚', NL: 'NL - 荷兰', BR: 'BR - 巴西', MX: 'MX - 墨西哥',
+      PY: 'PY - 巴拉圭', IR: 'IR - 伊朗', IN: 'IN - 印度', ID: 'ID - 印度尼西亚',
+      TH: 'TH - 泰国', VN: 'VN - 越南', PH: 'PH - 菲律宾', MY: 'MY - 马来西亚',
+      IT: 'IT - 意大利', ES: 'ES - 西班牙', TR: 'TR - 土耳其'
+    };
+
+    const STATE_META = {
+      idle: { text: '待提交核销', cls: 'badge-neutral' },
+      pending_submit: { text: '正在提交上游', cls: 'badge-info' },
+      queued: { text: '排队处理中', cls: 'badge-info' },
+      processing: { text: '核销处理中', cls: 'badge-info' },
+      succeeded: { text: '核销成功', cls: 'badge-success' },
+      failed: { text: '核销失败', cls: 'badge-danger' },
+      rejected: { text: '核销被拒', cls: 'badge-danger' },
+      manual_review: { text: '人工审核中', cls: 'badge-warn' },
+      voided: { text: '卡密已作废', cls: 'badge-danger' }
+    };
+
+    let currentAuth = null;
+    let pollTimer = null;
+
+    function showAlert(msg, isSuccess = false) {
+      const el = document.getElementById('globalAlert');
+      el.textContent = msg;
+      el.className = 'alert show ' + (isSuccess ? 'alert-success' : 'alert-error');
+    }
+
+    function clearAlert() {
+      const el = document.getElementById('globalAlert');
+      el.className = 'alert';
+      el.textContent = '';
+    }
+
+    async function apiPost(url, payload) {
+      const resp = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      const data = await resp.json();
+      if (!resp.ok || !data.ok) {
+        throw new Error(data.error_message || '请求失败');
+      }
+      return data;
+    }
+
+    function stopAutoPoll() {
+      if (pollTimer) {
+        clearInterval(pollTimer);
+        pollTimer = null;
+      }
+    }
+
+    function scheduleAutoPoll(data) {
+      stopAutoPoll();
+      const needsPoll = (data.items || []).some(it =>
+        ['pending_submit', 'queued', 'processing'].includes(it.redeem_state)
+      );
+      if (needsPoll && currentAuth) {
+        pollTimer = setInterval(async () => {
+          try {
+            const fresh = await apiPost('/api/portal/lookup', currentAuth);
+            renderOrder(fresh, true);
+          } catch (_) {}
+        }, 8000);
+      }
+    }
+
+    function addMetaItem(parent, label, value) {
+      const div = document.createElement('div');
+      div.className = 'meta-item';
+      const span = document.createElement('span');
+      span.textContent = label;
+      const strong = document.createElement('strong');
+      strong.textContent = value || '-';
+      div.appendChild(span);
+      div.appendChild(strong);
+      parent.appendChild(div);
+    }
+
+    function renderOrder(data, keepAlert = false) {
+      if (!keepAlert) clearAlert();
+      document.getElementById('lookupCard').classList.add('hidden');
+      document.getElementById('orderSection').classList.remove('hidden');
+
+      if (data.site_name) {
+        document.getElementById('pageTitle').textContent = data.site_name + ' · KYC 核销中心';
+      }
+
+      const meta = document.getElementById('orderMeta');
+      meta.replaceChildren();
+      addMetaItem(meta, '订单号', data.downstream_order_no);
+      addMetaItem(meta, '交付模式', data.mode === 'auto_redeem' ? '自动核销' : '卡密直发');
+      addMetaItem(meta, '订单状态', data.order_status);
+
+      const container = document.getElementById('itemsContainer');
+      container.replaceChildren();
+
+      if (!data.items || data.items.length === 0) {
+        const empty = document.createElement('div');
+        empty.className = 'card';
+        empty.textContent = '该订单不包含可核销的 KYC 卡密。';
+        container.appendChild(empty);
+        stopAutoPoll();
+        return;
+      }
+
+      const validCountries = data.valid_countries || Object.keys(COUNTRY_LABELS);
+
+      data.items.forEach(item => {
+        const card = document.createElement('div');
+        card.className = 'card';
+
+        const titleRow = document.createElement('div');
+        titleRow.className = 'card-title';
+        const left = document.createElement('span');
+        left.textContent = `卡密 #${item.seq}（${item.region === 'kr' ? '韩区 KCB' : '美区 Persona'}）`;
+        const stateInfo = STATE_META[item.redeem_state] || { text: item.redeem_state, cls: 'badge-neutral' };
+        const badge = document.createElement('span');
+        badge.className = 'badge ' + stateInfo.cls;
+        badge.textContent = stateInfo.text + (item.retryable && ['failed', 'rejected'].includes(item.redeem_state) ? ' · 可免费重试' : '');
+        titleRow.appendChild(left);
+        titleRow.appendChild(badge);
+        card.appendChild(titleRow);
+
+        const itemMeta = document.createElement('div');
+        itemMeta.className = 'meta-grid';
+        addMetaItem(itemMeta, '卡密代码', item.card_code);
+        addMetaItem(itemMeta, 'SKU / 卡状态', `${item.sku || '-'} / ${item.card_status || '-'}`);
+        if (item.redeemed_account) addMetaItem(itemMeta, '核销账号', item.redeemed_account);
+        if (item.upstream_order_no) addMetaItem(itemMeta, '上游核销单号', item.upstream_order_no);
+        if (item.redeemed_at) addMetaItem(itemMeta, '完成时间', item.redeemed_at);
+        if (item.message) addMetaItem(itemMeta, '状态说明', item.message);
+        card.appendChild(itemMeta);
+
+        const bar = document.createElement('div');
+        bar.className = 'actions';
+        const refreshBtn = document.createElement('button');
+        refreshBtn.type = 'button';
+        refreshBtn.className = 'btn-secondary';
+        refreshBtn.textContent = '立即同步最新状态';
+        refreshBtn.addEventListener('click', async () => {
+          refreshBtn.disabled = true;
+          try {
+            const refreshed = await apiPost('/api/portal/refresh', { ...currentAuth, item_id: item.id });
+            renderOrder(refreshed, true);
+            showAlert('已同步最新核销状态', true);
+          } catch (err) {
+            showAlert(err.message);
+          } finally {
+            refreshBtn.disabled = false;
+          }
+        });
+        bar.appendChild(refreshBtn);
+        card.appendChild(bar);
+
+        if (item.can_submit) {
+          const divider = document.createElement('div');
+          divider.className = 'divider';
+          card.appendChild(divider);
+
+          const form = document.createElement('form');
+          const isKR = item.region === 'kr';
+
+          const accDiv = document.createElement('div');
+          accDiv.className = 'field';
+          const accLabel = document.createElement('label');
+          accLabel.textContent = isKR ? '账号备注（选填）' : 'Claude 账号（必填）';
+          const accInput = document.createElement('input');
+          accInput.type = 'text';
+          accInput.maxLength = 128;
+          accInput.required = !isKR;
+          accInput.placeholder = '例如 customer@example.com';
+          accDiv.appendChild(accLabel);
+          accDiv.appendChild(accInput);
+          form.appendChild(accDiv);
+
+          const linkDiv = document.createElement('div');
+          linkDiv.className = 'field';
+          const linkLabel = document.createElement('label');
+          linkLabel.textContent = isKR ? 'KCB 认证链接（必填）' : 'KYC 验证长链接（必填）';
+          const linkInput = document.createElement('textarea');
+          linkInput.maxLength = 2048;
+          linkInput.required = true;
+          linkInput.placeholder = '请粘贴以 https:// 开头的最新验证长链接（如之前失败，请重新生成新的验证链接）';
+          linkDiv.appendChild(linkLabel);
+          linkDiv.appendChild(linkInput);
+          form.appendChild(linkDiv);
+
+          let countrySelect = null;
+          if (isKR) {
+            const cDiv = document.createElement('div');
+            cDiv.className = 'field';
+            const cLabel = document.createElement('label');
+            cLabel.textContent = '出口 IP 地区（选填，默认 US）';
+            countrySelect = document.createElement('select');
+            const defaultOpt = document.createElement('option');
+            defaultOpt.value = '';
+            defaultOpt.textContent = '默认（US - 美国）';
+            countrySelect.appendChild(defaultOpt);
+            validCountries.forEach(code => {
+              const opt = document.createElement('option');
+              opt.value = code;
+              opt.textContent = COUNTRY_LABELS[code] || code;
+              countrySelect.appendChild(opt);
+            });
+            cDiv.appendChild(cLabel);
+            cDiv.appendChild(countrySelect);
+            form.appendChild(cDiv);
+          }
+
+          const submitActions = document.createElement('div');
+          submitActions.className = 'actions';
+          const submitBtn = document.createElement('button');
+          submitBtn.type = 'submit';
+          submitBtn.className = 'btn-primary';
+          submitBtn.textContent = item.redeem_state === 'idle' ? '提交 Claude KYC 核销' : '使用新链接重新提交核销';
+          submitActions.appendChild(submitBtn);
+          form.appendChild(submitActions);
+
+          form.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            clearAlert();
+            submitBtn.disabled = true;
+            try {
+              const res = await apiPost('/api/portal/submit', {
+                ...currentAuth,
+                item_id: item.id,
+                account: accInput.value.trim(),
+                link: linkInput.value.trim(),
+                country: countrySelect ? countrySelect.value : ''
+              });
+              renderOrder(res, true);
+              showAlert('核销请求已提交，页面将自动刷新进度。', true);
+            } catch (err) {
+              showAlert(err.message);
+            } finally {
+              submitBtn.disabled = false;
+            }
+          });
+
+          card.appendChild(form);
+        }
+
+        if (item.attempts && item.attempts.length > 0) {
+          const divider = document.createElement('div');
+          divider.className = 'divider';
+          card.appendChild(divider);
+
+          const h = document.createElement('div');
+          h.style.fontWeight = '600';
+          h.style.fontSize = '13px';
+          h.textContent = '核销尝试记录';
+          card.appendChild(h);
+
+          const tbl = document.createElement('table');
+          tbl.className = 'attempts-table';
+          const thead = document.createElement('thead');
+          const trHead = document.createElement('tr');
+          ['#', '账号', '阶段 / 结果', '说明', '时间'].forEach(col => {
+            const th = document.createElement('th');
+            th.textContent = col;
+            trHead.appendChild(th);
+          });
+          thead.appendChild(trHead);
+          tbl.appendChild(thead);
+
+          const tbody = document.createElement('tbody');
+          item.attempts.forEach(a => {
+            const tr = document.createElement('tr');
+            [
+              String(a.attemptId),
+              a.account || '-',
+              a.outcome ? `${a.phase} / ${a.outcome}` : a.phase,
+              a.message || '-',
+              a.finishedAt || a.createdAt || '-'
+            ].forEach(val => {
+              const td = document.createElement('td');
+              td.textContent = val;
+              tr.appendChild(td);
+            });
+            tbody.appendChild(tr);
+          });
+          tbl.appendChild(tbody);
+          card.appendChild(tbl);
+        }
+
+        container.appendChild(card);
+      });
+
+      scheduleAutoPoll(data);
+    }
+
+    document.getElementById('lookupForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      clearAlert();
+      const btn = document.getElementById('lookupBtn');
+      btn.disabled = true;
+      const auth = {
+        order_no: document.getElementById('orderNoInput').value.trim(),
+        card_code: document.getElementById('cardCodeInput').value.trim()
+      };
+      try {
+        const data = await apiPost('/api/portal/lookup', auth);
+        currentAuth = auth;
+        renderOrder(data);
+      } catch (err) {
+        showAlert(err.message);
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    document.getElementById('switchOrderBtn').addEventListener('click', () => {
+      stopAutoPoll();
+      currentAuth = null;
+      clearAlert();
+      document.getElementById('orderSection').classList.add('hidden');
+      document.getElementById('lookupCard').classList.remove('hidden');
+      if (window.history && window.history.replaceState) {
+        window.history.replaceState({}, document.title, window.location.pathname);
+      }
+    });
+
+    (async function initFromQuery() {
+      const params = new URLSearchParams(window.location.search);
+      const token = (params.get('token') || '').trim();
+      if (!token) return;
+      try {
+        const auth = { token };
+        const data = await apiPost('/api/portal/lookup', auth);
+        currentAuth = auth;
+        renderOrder(data);
+      } catch (err) {
+        showAlert(err.message);
+      }
+    })();
+  </script>
+</body>
+</html>

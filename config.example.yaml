@@ -1,0 +1,71 @@
+# FateAI <-> Dujiao-Next 上游桥接服务配置示例
+# 密钥（FATEAI_API_KEY / BRIDGE_API_KEY / BRIDGE_API_SECRET / ADMIN_TOKEN）建议通过环境变量注入。
+
+server:
+  listen_addr: ":8090"
+  # 公网访问根地址（用于订单交付文本中附带自助核销/重试页面链接，留空则不附带）
+  public_base_url: ""
+  site_name: "FateAI Upstream Bridge"
+  log_level: "info" # debug | info | warn | error
+
+database:
+  path: "./data/bridge.db"
+
+fateai:
+  base_url: "https://fate86.com/api/v1"
+  timeout_seconds: 20
+  # 启动与 Ping 时会自动根据 GET /account 的 api.rateLimitPerMin 动态调整限流
+  default_rate_limit_per_min: 60
+  rate_limit_safety_ratio: 0.85
+  max_retries: 3
+
+bridge:
+  # api_key 与 api_secret 推荐使用环境变量 BRIDGE_API_KEY / BRIDGE_API_SECRET
+  api_key: ""
+  api_secret: ""
+  currency: "CNY"
+  # 同机或 Docker 内网回调 Dujiao-Next 时设为 true；仅允许公网回调地址时改为 false
+  allow_private_callback: true
+  callback_timeout_seconds: 15
+  catalog_cache_seconds: 15
+
+catalog:
+  # 成品号（account_voucher）付款后直接发号
+  enable_account_voucher: true
+  # KYC 卡密（kyc_card）同时生成「卡密直发」与「自动核销（下单填表）」两类商品
+  enable_kyc_card_direct: true
+  enable_kyc_auto_redeem: true
+  # 可选：手动指定某些 FateAI productId 或 sku 对应的地区（"us" 或 "kr"）
+  kyc_region_overrides: {}
+  #  example-kr-product: "kr"
+
+order:
+  # FateAI 409 price_changed 处理策略：
+  # - strict: 任何价格变化均拦截，待管理员同步价格后手动重试
+  # - confirm_if_not_higher: 仅新价格 <= 原价时自动确认，涨价拦截（推荐默认）
+  # - confirm_within_percent: 允许涨幅在 max_price_increase_percent% 以内自动确认
+  # - always_confirm: 总是按 FateAI 最新现价确认
+  price_change_policy: "confirm_if_not_higher"
+  max_price_increase_percent: 0
+  # 自动核销失败/被拒且可重试时，是否立即向 Dujiao-Next 交付卡密 + 失败说明 + 自助重试链接
+  deliver_on_redeem_failure: true
+  # 进入 manual_review 时是否先向 Dujiao-Next 交付卡密 + 实时状态查询链接（后台仍持续慢速刷新）
+  deliver_on_manual_review: true
+  include_portal_link_in_delivery: true
+
+poller:
+  # 增量轮询 GET /redeem?updatedSince= 间隔（10~30 秒）
+  interval_seconds: 15
+  batch_limit: 100
+  manual_review_refresh_seconds: 120
+  callback_retry_interval_seconds: 15
+  pending_submit_interval_seconds: 10
+
+portal:
+  enabled: true
+  # 防止买家高频点击「立即同步状态」触发 FateAI 限流
+  single_card_refresh_cooldown_seconds: 15
+
+admin:
+  # 建议通过环境变量 ADMIN_TOKEN 注入；留空时 /api/admin/* 返回 503
+  token: ""

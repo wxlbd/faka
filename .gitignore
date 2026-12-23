@@ -1,0 +1,15 @@
+# Binaries & build artifacts
+/bin/
+/fateai-bridge
+*.exe
+*.out
+*.test
+
+# Local data & secrets
+/data/
+*.db
+*.db-wal
+*.db-shm
+.env
+config.yaml
+config.local.yaml
